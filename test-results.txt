@@ -1,0 +1,121 @@
+
+> trpo-lab3@1.0.0 test
+> node --test
+
+TAP version 13
+# Boundary sum: 40
+# Subtest: 3x3
+ok 1 - 3x3
+  ---
+  duration_ms: 47.943084
+  type: 'test'
+  ...
+# Boundary sum: 102
+# Subtest: 4x4
+ok 2 - 4x4
+  ---
+  duration_ms: 6.922441
+  type: 'test'
+  ...
+# Boundary sum: 7
+# Subtest: 1x1
+ok 3 - 1x1
+  ---
+  duration_ms: 12.12055
+  type: 'test'
+  ...
+# Boundary sum: 10
+# Subtest: 2x2
+ok 4 - 2x2
+  ---
+  duration_ms: 4.365756
+  type: 'test'
+  ...
+# Boundary sum: -0.5
+# Subtest: negative and fractional
+ok 5 - negative and fractional
+  ---
+  duration_ms: 5.34901
+  type: 'test'
+  ...
+# Subtest: empty
+ok 6 - empty
+  ---
+  duration_ms: 5.899653
+  type: 'test'
+  ...
+# Subtest: rectangular
+ok 7 - rectangular
+  ---
+  duration_ms: 5.528569
+  type: 'test'
+  ...
+# Subtest: ragged
+ok 8 - ragged
+  ---
+  duration_ms: 4.835127
+  type: 'test'
+  ...
+# Subtest: string
+ok 9 - string
+  ---
+  duration_ms: 5.679463
+  type: 'test'
+  ...
+# Subtest: missing
+ok 10 - missing
+  ---
+  duration_ms: 4.6594
+  type: 'test'
+  ...
+# Subtest: null
+ok 11 - null
+  ---
+  duration_ms: 4.842675
+  type: 'test'
+  ...
+# Subtest: oversized matrix
+ok 12 - oversized matrix
+  ---
+  duration_ms: 3.168206
+  type: 'test'
+  ...
+# Subtest: overflow
+ok 13 - overflow
+  ---
+  duration_ms: 3.762109
+  type: 'test'
+  ...
+# Subtest: malformed JSON
+ok 14 - malformed JSON
+  ---
+  duration_ms: 3.726926
+  type: 'test'
+  ...
+# Subtest: wrong method
+ok 15 - wrong method
+  ---
+  duration_ms: 3.741216
+  type: 'test'
+  ...
+# Subtest: wrong content type
+ok 16 - wrong content type
+  ---
+  duration_ms: 4.19805
+  type: 'test'
+  ...
+# Subtest: oversized body
+ok 17 - oversized body
+  ---
+  duration_ms: 8.310946
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 295.579177

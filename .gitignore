@@ -1,0 +1,14 @@
+# Postman Native Git per-user workspace bindings (NEVER commit this)
+.postman/
+
+# Postman automatically downloaded runtime dependencies
+postman/.dependencies/
+
+# Newman (Postman CLI) test execution reports
+newman/
+*-report.html
+*-report-detailed.html
+
+node_modules/
+.env
+*.log
