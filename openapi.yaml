@@ -1,0 +1,3198 @@
+openapi: 3.0.3
+info:
+  title: Ветеринарная клиника
+  version: 1.0.0
+  description: JSON, UTF-8. Выполните вход и вставьте data.id в Authorize. Для
+    гостевых методов заголовок X-User-Id не нужен.
+components:
+  securitySchemes:
+    userId:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: UUID вошедшей учётной записи
+  schemas:
+    def-0:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              description: Код ошибки
+              maxLength: 100
+              minLength: 1
+              pattern: \S
+            message:
+              type: string
+              description: Сообщение
+              maxLength: 1000
+              minLength: 1
+              pattern: \S
+            details:
+              type: array
+              description: Ошибки полей
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                    description: Поле
+                    maxLength: 200
+                    minLength: 1
+                    pattern: \S
+                  message:
+                    type: string
+                    description: Причина
+                    maxLength: 1000
+                    minLength: 1
+                    pattern: \S
+                additionalProperties: false
+                required:
+                  - field
+                  - message
+          additionalProperties: false
+          required:
+            - code
+            - message
+            - details
+      additionalProperties: false
+      required:
+        - error
+      title: ApiError
+paths:
+  /api/v1/matrix/boundary-sum:
+    post:
+      summary: Сумма по контуру
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                matrix:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: array
+                    minItems: 1
+                    maxItems: 100
+                    items:
+                      type: number
+                  description: Квадратная матрица от 1×1 до 100×100
+              additionalProperties: false
+              required:
+                - matrix
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      sum:
+                        type: number
+                        description: Сумма по контуру
+                    additionalProperties: false
+                    required:
+                      - sum
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — неверная матрица
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "405":
+          description: Разрешён только POST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      summary: Регистрация
+      tags:
+        - auth
+      description: Гость создаёт учётную запись с ролью USER. Письмо не отправляется.
+        После успеха клиент сообщает, что без подтверждения email войти нельзя.
+        Создать оператора или администратора этим способом нельзя.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                  pattern: "@[^@]+\\."
+                  description: Email учётной записи
+                password:
+                  type: string
+                  description: Пароль с буквой и цифрой
+                  maxLength: 128
+                  minLength: 8
+                  pattern: ^(?=[\s\S]*\p{L})(?=[\s\S]*[0-9])
+                fullName:
+                  type: string
+                  description: ФИО
+                  maxLength: 200
+                  minLength: 1
+                  pattern: \S
+              additionalProperties: false
+              required:
+                - email
+                - password
+                - fullName
+      security: []
+      responses:
+        "201":
+          description: Учётная запись создана, email не подтверждён
+          content:
+            application/json:
+              schema:
+                description: Учётная запись создана, email не подтверждён
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      accountId:
+                        type: string
+                        format: uuid
+                        description: Учётная запись
+                        maxLength: 36
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                        pattern: "@[^@]+\\."
+                        description: Email учётной записи
+                    additionalProperties: false
+                    required:
+                      - accountId
+                      - email
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Пустое тело, неверный email или слабый пароль
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ALREADY_AUTHENTICATED — В заголовке уже вошедшая учётная запись
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "409":
+          description: EMAIL_ALREADY_EXISTS — Такой email уже зарегистрирован
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/auth/confirm-email:
+    post:
+      operationId: confirm
+      summary: Подтверждение email
+      tags:
+        - auth
+      description: Гость повторно отправляет email, указанный при регистрации. При
+        наличии учётной записи сервер ставит email_confirmed = true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                  pattern: "@[^@]+\\."
+                  description: Email учётной записи
+              additionalProperties: false
+              required:
+                - email
+      security: []
+      responses:
+        "200":
+          description: Email подтверждён
+          content:
+            application/json:
+              schema:
+                description: Email подтверждён
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      emailConfirmed:
+                        type: boolean
+                        description: Email подтверждён
+                    additionalProperties: false
+                    required:
+                      - emailConfirmed
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Email пустой или неверного формата
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ALREADY_AUTHENTICATED — В заголовке уже вошедшая учётная запись
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ACCOUNT_NOT_FOUND — Учётной записи с таким email нет
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "409":
+          description: EMAIL_ALREADY_CONFIRMED — Email уже подтверждён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Авторизация
+      tags:
+        - auth
+      description: Гость входит по email и паролю. Сервер включает is_logged_in и
+        возвращает данные учётной записи. Неподтверждённый email и
+        заблокированная учётная запись не допускаются.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                  pattern: "@[^@]+\\."
+                  description: Email учётной записи
+                password:
+                  type: string
+                  description: Пароль
+                  maxLength: 128
+                  minLength: 1
+                  pattern: \S
+              additionalProperties: false
+              required:
+                - email
+                - password
+      security: []
+      responses:
+        "200":
+          description: Флаг входа включён
+          content:
+            application/json:
+              schema:
+                description: Флаг входа включён
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                        pattern: "@[^@]+\\."
+                        description: Email учётной записи
+                      fullName:
+                        type: string
+                        description: ФИО
+                        maxLength: 200
+                        minLength: 1
+                        pattern: \S
+                      role:
+                        type: string
+                        description: Роль
+                        enum:
+                          - USER
+                          - OPERATOR
+                          - ADMIN
+                    additionalProperties: false
+                    required:
+                      - id
+                      - email
+                      - fullName
+                      - role
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Нет email или пароля
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: INVALID_CREDENTIALS — Пара email и пароль не подошла
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: EMAIL_NOT_CONFIRMED — Email ещё не подтверждён. ACCOUNT_BLOCKED —
+            Учётная запись заблокирована. ALREADY_AUTHENTICATED — В заголовке
+            уже вошедшая учётная запись
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/auth/password-reset:
+    post:
+      operationId: reset
+      summary: Восстановление пароля
+      tags:
+        - auth
+      description: Один запрос содержит email и новый пароль. Код и письмо не
+        используются. Пароль меняется, только если учётная запись существует и
+        email подтверждён. Флаг is_logged_in снимается.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                  pattern: "@[^@]+\\."
+                  description: Email учётной записи
+                newPassword:
+                  type: string
+                  description: Пароль с буквой и цифрой
+                  maxLength: 128
+                  minLength: 8
+                  pattern: ^(?=[\s\S]*\p{L})(?=[\s\S]*[0-9])
+              additionalProperties: false
+              required:
+                - email
+                - newPassword
+      security: []
+      responses:
+        "200":
+          description: Пароль заменён, флаг входа снят
+          content:
+            application/json:
+              schema:
+                description: Пароль заменён, флаг входа снят
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      passwordChanged:
+                        type: boolean
+                        description: Пароль изменён
+                    additionalProperties: false
+                    required:
+                      - passwordChanged
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Слабый новый пароль или пустые поля
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: EMAIL_NOT_CONFIRMED — Email не подтверждён. ALREADY_AUTHENTICATED —
+            В заголовке уже вошедшая учётная запись
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ACCOUNT_NOT_FOUND — Учётной записи нет
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Выход из учётной записи
+      tags:
+        - auth
+      description: Снимает is_logged_in у учётной записи из X-User-Id. Если флаг уже
+        снят или заголовка нет, возвращается ошибка.
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Флаг входа снят
+          content:
+            application/json:
+              schema:
+                description: Флаг входа снят
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      loggedOut:
+                        type: boolean
+                        description: Выход выполнен
+                    additionalProperties: false
+                    required:
+                      - loggedOut
+                additionalProperties: false
+                required:
+                  - data
+        "401":
+          description: UNAUTHORIZED — Нет заголовка, учётки или вход уже завершён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — учётная запись заблокирована
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/account:
+    get:
+      operationId: profile
+      summary: Данные своей учётной записи
+      tags:
+        - account
+      description: Возвращает профиль учётной записи из X-User-Id, если вход выполнен.
+        Пароль и хэш не отдаются.
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Профиль возвращён
+          content:
+            application/json:
+              schema:
+                description: Профиль возвращён
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                        pattern: "@[^@]+\\."
+                        description: Email учётной записи
+                      fullName:
+                        type: string
+                        description: ФИО
+                        maxLength: 200
+                        minLength: 1
+                        pattern: \S
+                      role:
+                        type: string
+                        description: Роль
+                        enum:
+                          - USER
+                          - OPERATOR
+                          - ADMIN
+                      emailConfirmed:
+                        type: boolean
+                        description: Email подтверждён
+                      animalIds:
+                        type: array
+                        description: Животные владельца
+                        items:
+                          type: string
+                          format: uuid
+                          description: Животное
+                          maxLength: 36
+                    additionalProperties: false
+                    required:
+                      - id
+                      - email
+                      - fullName
+                      - role
+                      - emailConfirmed
+                      - animalIds
+                additionalProperties: false
+                required:
+                  - data
+        "401":
+          description: UNAUTHORIZED — Нет заголовка, учётки или вход не выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — учётная запись заблокирована
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+    patch:
+      operationId: rename
+      summary: Изменение своего ФИО
+      tags:
+        - account
+      description: Владелец меняет ФИО своего профиля. Учётная запись определяется по
+        X-User-Id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  description: ФИО
+                  maxLength: 200
+                  minLength: 1
+                  pattern: \S
+              additionalProperties: false
+              required:
+                - fullName
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: ФИО обновлено
+          content:
+            application/json:
+              schema:
+                description: ФИО обновлено
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      fullName:
+                        type: string
+                        description: ФИО
+                        maxLength: 200
+                        minLength: 1
+                        pattern: \S
+                    additionalProperties: false
+                    required:
+                      - id
+                      - fullName
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — ФИО отсутствует или имеет неверный формат
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Требуется роль USER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+    post:
+      operationId: createOperator
+      summary: Создание учётной записи оператора
+      tags:
+        - account
+      description: Администратор создаёт учётную запись с ролью OPERATOR. Пароль
+        сохраняется в виде хэша. Email, введённый администратором, считается
+        подтверждённым. Блокировка и флаг входа при создании выключены.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                  pattern: "@[^@]+\\."
+                  description: Email учётной записи
+                password:
+                  type: string
+                  description: Пароль с буквой и цифрой
+                  maxLength: 128
+                  minLength: 8
+                  pattern: ^(?=[\s\S]*\p{L})(?=[\s\S]*[0-9])
+                fullName:
+                  type: string
+                  description: ФИО
+                  maxLength: 200
+                  minLength: 1
+                  pattern: \S
+                role:
+                  type: string
+                  description: Роль
+                  enum:
+                    - OPERATOR
+              additionalProperties: false
+              required:
+                - email
+                - password
+                - fullName
+                - role
+      security:
+        - userId: []
+      responses:
+        "201":
+          description: Учётная запись оператора создана
+          content:
+            application/json:
+              schema:
+                description: Учётная запись оператора создана
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                        pattern: "@[^@]+\\."
+                        description: Email учётной записи
+                      fullName:
+                        type: string
+                        description: ФИО
+                        maxLength: 200
+                        minLength: 1
+                        pattern: \S
+                      role:
+                        type: string
+                        description: Роль
+                        enum:
+                          - USER
+                          - OPERATOR
+                          - ADMIN
+                      emailConfirmed:
+                        type: boolean
+                        description: Email подтверждён
+                      isBlocked:
+                        type: boolean
+                        description: Учётная запись заблокирована
+                    additionalProperties: false
+                    required:
+                      - id
+                      - email
+                      - fullName
+                      - role
+                      - emailConfirmed
+                      - isBlocked
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Отсутствуют обязательные поля, неверный email,
+            слабый пароль или недопустимое значение role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Требуется роль ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "409":
+          description: EMAIL_ALREADY_EXISTS — Email уже занят другой учётной записью
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/visits:
+    post:
+      operationId: createVisit
+      summary: Создание приёма
+      tags:
+        - visits
+      description: Оператор и администратор оформляют состоявшиеся приёмы
+        зарегистрированных животных. Обе роли могут внести жалобы, результаты
+        осмотра, диагноз, назначения и рекомендации. Когда приём оформляет
+        оператор, сервер берёт его operatorId из X-User-Id. Администратор
+        передаёт operatorId оператора, который проводил приём. Новая запись
+        создаётся с isArchived = false. Неуказанные медицинские поля сохраняются
+        как null.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                animalId:
+                  type: string
+                  format: uuid
+                  description: Животное
+                  maxLength: 36
+                operatorId:
+                  type: string
+                  format: uuid
+                  description: Оператор. При создании приёма передаёт только ADMIN
+                  maxLength: 36
+                visitDate:
+                  type: string
+                  format: date-time
+                  pattern: ^[0-9-]+T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})$
+                  description: Момент приёма со смещением, не в будущем
+                reason:
+                  type: string
+                  description: Название причины из справочника
+                  maxLength: 100
+                  minLength: 1
+                  pattern: \S
+                complaints:
+                  type: string
+                  description: Жалобы
+                  maxLength: 500
+                  nullable: true
+                examination:
+                  type: string
+                  description: Результаты осмотра
+                  maxLength: 1000
+                  nullable: true
+                diagnosis:
+                  type: string
+                  description: Диагноз
+                  maxLength: 500
+                  nullable: true
+                prescriptions:
+                  type: string
+                  description: Назначения
+                  maxLength: 1000
+                  nullable: true
+                recommendations:
+                  type: string
+                  description: Рекомендации
+                  maxLength: 1000
+                  nullable: true
+                cost:
+                  type: number
+                  minimum: 0.01
+                  maximum: 99999999.99
+                  multipleOf: 0.01
+                  description: Стоимость в BYN
+                isPaid:
+                  type: boolean
+                  description: Оплачена полная стоимость. Снять отметку может только ADMIN
+              additionalProperties: false
+              required:
+                - animalId
+                - visitDate
+                - reason
+                - cost
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Оператор создал приём
+          content:
+            application/json:
+              schema:
+                description: Оператор создал приём
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      animalId:
+                        type: string
+                        format: uuid
+                        description: Животное
+                        maxLength: 36
+                      operatorId:
+                        type: string
+                        format: uuid
+                        description: Оператор. При создании приёма передаёт только ADMIN
+                        maxLength: 36
+                      visitDate:
+                        type: string
+                        format: date-time
+                        pattern: ^[0-9-]+T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})$
+                        description: Момент приёма со смещением, не в будущем
+                      reason:
+                        type: string
+                        description: Название причины из справочника
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                      complaints:
+                        type: string
+                        description: Жалобы
+                        maxLength: 500
+                        nullable: true
+                      examination:
+                        type: string
+                        description: Результаты осмотра
+                        maxLength: 1000
+                        nullable: true
+                      diagnosis:
+                        type: string
+                        description: Диагноз
+                        maxLength: 500
+                        nullable: true
+                      prescriptions:
+                        type: string
+                        description: Назначения
+                        maxLength: 1000
+                        nullable: true
+                      recommendations:
+                        type: string
+                        description: Рекомендации
+                        maxLength: 1000
+                        nullable: true
+                      cost:
+                        type: number
+                        minimum: 0.01
+                        maximum: 99999999.99
+                        multipleOf: 0.01
+                        description: Стоимость в BYN
+                      isPaid:
+                        type: boolean
+                        description: Оплачена полная стоимость. Снять отметку может только ADMIN
+                      isArchived:
+                        type: boolean
+                        description: Запись в архиве
+                    additionalProperties: false
+                    required:
+                      - id
+                      - animalId
+                      - operatorId
+                      - visitDate
+                      - reason
+                      - complaints
+                      - examination
+                      - diagnosis
+                      - prescriptions
+                      - recommendations
+                      - cost
+                      - isPaid
+                      - isArchived
+                additionalProperties: false
+                required:
+                  - data
+        "201":
+          description: Администратор оформил приём
+          content:
+            application/json:
+              schema:
+                description: Администратор оформил приём
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      animalId:
+                        type: string
+                        format: uuid
+                        description: Животное
+                        maxLength: 36
+                      operatorId:
+                        type: string
+                        format: uuid
+                        description: Оператор. При создании приёма передаёт только ADMIN
+                        maxLength: 36
+                      visitDate:
+                        type: string
+                        format: date-time
+                        pattern: ^[0-9-]+T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})$
+                        description: Момент приёма со смещением, не в будущем
+                      reason:
+                        type: string
+                        description: Название причины из справочника
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                      complaints:
+                        type: string
+                        description: Жалобы
+                        maxLength: 500
+                        nullable: true
+                      examination:
+                        type: string
+                        description: Результаты осмотра
+                        maxLength: 1000
+                        nullable: true
+                      diagnosis:
+                        type: string
+                        description: Диагноз
+                        maxLength: 500
+                        nullable: true
+                      prescriptions:
+                        type: string
+                        description: Назначения
+                        maxLength: 1000
+                        nullable: true
+                      recommendations:
+                        type: string
+                        description: Рекомендации
+                        maxLength: 1000
+                        nullable: true
+                      cost:
+                        type: number
+                        minimum: 0.01
+                        maximum: 99999999.99
+                        multipleOf: 0.01
+                        description: Стоимость в BYN
+                      isPaid:
+                        type: boolean
+                        description: Оплачена полная стоимость. Снять отметку может только ADMIN
+                      isArchived:
+                        type: boolean
+                        description: Запись в архиве
+                    additionalProperties: false
+                    required:
+                      - id
+                      - animalId
+                      - operatorId
+                      - visitDate
+                      - reason
+                      - complaints
+                      - examination
+                      - diagnosis
+                      - prescriptions
+                      - recommendations
+                      - cost
+                      - isPaid
+                      - isArchived
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Отсутствует обязательное поле, неверны данные,
+            причина неизвестна, дата в будущем или оператор передал operatorId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Требуется роль OPERATOR или ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ANIMAL_NOT_FOUND — Животное с указанным animalId не найдено.
+            OPERATOR_NOT_FOUND — Администратор указал ID, по которому нет
+            учётной записи с ролью OPERATOR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/animals:
+    get:
+      operationId: listAnimals
+      summary: Список животных
+      tags:
+        - animals
+      description: Владелец получает список своих животных. Оператор и администратор
+        получают список всех животных клиники. Списки включают активные и
+        архивные карточки.
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Список животных возвращён; при отсутствии записей список пуст
+          content:
+            application/json:
+              schema:
+                description: Список животных возвращён; при отсутствии записей список пуст
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      animals:
+                        type: array
+                        description: Карточки животных
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              description: Идентификатор записи
+                              maxLength: 36
+                            ownerId:
+                              type: string
+                              format: uuid
+                              description: Владелец. При создании животного обязателен для сотрудников
+                              maxLength: 36
+                            name:
+                              type: string
+                              description: Кличка
+                              maxLength: 100
+                              minLength: 1
+                              pattern: \S
+                            species:
+                              type: string
+                              description: Вид из справочника
+                              maxLength: 50
+                              minLength: 1
+                              pattern: \S
+                            breed:
+                              type: string
+                              description: Порода, допустимая для вида
+                              maxLength: 100
+                              minLength: 1
+                              pattern: \S
+                              nullable: true
+                            birthDate:
+                              type: string
+                              format: date
+                              nullable: true
+                              description: Дата рождения не позже сегодняшней
+                            sex:
+                              type: string
+                              enum:
+                                - MALE
+                                - FEMALE
+                                - null
+                              nullable: true
+                              description: Пол
+                            notes:
+                              type: string
+                              description: Особенности животного
+                              maxLength: 1000
+                              nullable: true
+                            isArchived:
+                              type: boolean
+                              description: Запись в архиве
+                          additionalProperties: false
+                          required:
+                            - id
+                            - ownerId
+                            - name
+                            - species
+                            - breed
+                            - birthDate
+                            - sex
+                            - notes
+                            - isArchived
+                    additionalProperties: false
+                    required:
+                      - animals
+                additionalProperties: false
+                required:
+                  - data
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN — Роль не
+            позволяет просматривать список животных
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+    post:
+      operationId: createAnimal
+      summary: Создание карточки животного
+      tags:
+        - animals
+      description: Владелец создаёт карточку для себя. Оператор и администратор
+        создают карточку для указанного владельца. Если необязательное значение
+        отсутствует, оно сохраняется как null. Новая карточка активна.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ownerId:
+                  type: string
+                  format: uuid
+                  description: Владелец. При создании животного обязателен для сотрудников
+                  maxLength: 36
+                name:
+                  type: string
+                  description: Кличка
+                  maxLength: 100
+                  minLength: 1
+                  pattern: \S
+                species:
+                  type: string
+                  description: Вид из справочника
+                  maxLength: 50
+                  minLength: 1
+                  pattern: \S
+                breed:
+                  type: string
+                  description: Порода, допустимая для вида
+                  maxLength: 100
+                  minLength: 1
+                  pattern: \S
+                  nullable: true
+                birthDate:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: Дата рождения не позже сегодняшней
+                sex:
+                  type: string
+                  enum:
+                    - MALE
+                    - FEMALE
+                    - null
+                  nullable: true
+                  description: Пол
+                notes:
+                  type: string
+                  description: Особенности животного
+                  maxLength: 1000
+                  nullable: true
+              additionalProperties: false
+              required:
+                - name
+                - species
+      security:
+        - userId: []
+      responses:
+        "201":
+          description: Карточка животного создана
+          content:
+            application/json:
+              schema:
+                description: Карточка животного создана
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      ownerId:
+                        type: string
+                        format: uuid
+                        description: Владелец. При создании животного обязателен для сотрудников
+                        maxLength: 36
+                      name:
+                        type: string
+                        description: Кличка
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                      species:
+                        type: string
+                        description: Вид из справочника
+                        maxLength: 50
+                        minLength: 1
+                        pattern: \S
+                      breed:
+                        type: string
+                        description: Порода, допустимая для вида
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                        nullable: true
+                      birthDate:
+                        type: string
+                        format: date
+                        nullable: true
+                        description: Дата рождения не позже сегодняшней
+                      sex:
+                        type: string
+                        enum:
+                          - MALE
+                          - FEMALE
+                          - null
+                        nullable: true
+                        description: Пол
+                      notes:
+                        type: string
+                        description: Особенности животного
+                        maxLength: 1000
+                        nullable: true
+                      isArchived:
+                        type: boolean
+                        description: Запись в архиве
+                    additionalProperties: false
+                    required:
+                      - id
+                      - ownerId
+                      - name
+                      - species
+                      - breed
+                      - birthDate
+                      - sex
+                      - notes
+                      - isArchived
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Отсутствует обязательное поле, неверный формат
+            данных либо неизвестен вид, порода или их сочетание
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Владелец указал чужой ownerId или роль не позволяет создать карточку
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: OWNER_NOT_FOUND — Учётная запись с указанным ID и ролью USER не
+            найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/account/list:
+    get:
+      operationId: listAccounts
+      summary: Список учётных записей по роли
+      tags:
+        - account
+      description: Оператор и администратор могут получить список владельцев (USER).
+        Список операторов (OPERATOR) доступен администратору. В оба списка
+        входят заблокированные учётные записи.
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - USER
+              - OPERATOR
+            default: USER
+          in: query
+          name: role
+          required: false
+          description: Роль
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Список учётных записей возвращён
+          content:
+            application/json:
+              schema:
+                description: Список учётных записей возвращён
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      accounts:
+                        type: array
+                        description: Учётные записи выбранной роли
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              description: Идентификатор записи
+                              maxLength: 36
+                            email:
+                              type: string
+                              format: email
+                              maxLength: 320
+                              pattern: "@[^@]+\\."
+                              description: Email учётной записи
+                            fullName:
+                              type: string
+                              description: ФИО
+                              maxLength: 200
+                              minLength: 1
+                              pattern: \S
+                            role:
+                              type: string
+                              description: Роль
+                              enum:
+                                - USER
+                                - OPERATOR
+                                - ADMIN
+                            emailConfirmed:
+                              type: boolean
+                              description: Email подтверждён
+                            isBlocked:
+                              type: boolean
+                              description: Учётная запись заблокирована
+                          additionalProperties: false
+                          required:
+                            - id
+                            - email
+                            - fullName
+                            - role
+                            - emailConfirmed
+                            - isBlocked
+                    additionalProperties: false
+                    required:
+                      - accounts
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Параметр role отличается от USER и OPERATOR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN — Роль не
+            позволяет просмотреть список для указанного значения role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/account/{accountId}:
+    get:
+      operationId: getOwner
+      summary: Данные владельца
+      tags:
+        - account
+      description: Оператор и администратор просматривают данные выбранного владельца.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: accountId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Данные владельца возвращены
+          content:
+            application/json:
+              schema:
+                description: Данные владельца возвращены
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                        pattern: "@[^@]+\\."
+                        description: Email учётной записи
+                      fullName:
+                        type: string
+                        description: ФИО
+                        maxLength: 200
+                        minLength: 1
+                        pattern: \S
+                      role:
+                        type: string
+                        description: Роль
+                        enum:
+                          - USER
+                          - OPERATOR
+                          - ADMIN
+                      emailConfirmed:
+                        type: boolean
+                        description: Email подтверждён
+                      isBlocked:
+                        type: boolean
+                        description: Учётная запись заблокирована
+                    additionalProperties: false
+                    required:
+                      - id
+                      - email
+                      - fullName
+                      - role
+                      - emailConfirmed
+                      - isBlocked
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — accountId имеет неверный формат UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Требуется роль OPERATOR или ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: OWNER_NOT_FOUND — Учётная запись с указанным ID и ролью USER не
+            найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+    patch:
+      operationId: editAccount
+      summary: Изменение учётной записи владельца или оператора
+      tags:
+        - account
+      description: Администратор может исправить ФИО владельца, а у оператора — ФИО и
+        email. При смене email оператора сервер снимает флаг входа. Новый email,
+        введённый администратором, считается подтверждённым.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  description: ФИО
+                  maxLength: 200
+                  minLength: 1
+                  pattern: \S
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                  pattern: "@[^@]+\\."
+                  description: Email учётной записи
+              additionalProperties: false
+              minProperties: 1
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: accountId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Учётная запись обновлена
+          content:
+            application/json:
+              schema:
+                description: Учётная запись обновлена
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      email:
+                        type: string
+                        format: email
+                        maxLength: 320
+                        pattern: "@[^@]+\\."
+                        description: Email учётной записи
+                      fullName:
+                        type: string
+                        description: ФИО
+                        maxLength: 200
+                        minLength: 1
+                        pattern: \S
+                      role:
+                        type: string
+                        description: Роль
+                        enum:
+                          - USER
+                          - OPERATOR
+                          - ADMIN
+                      emailConfirmed:
+                        type: boolean
+                        description: Email подтверждён
+                      isBlocked:
+                        type: boolean
+                        description: Учётная запись заблокирована
+                    additionalProperties: false
+                    required:
+                      - id
+                      - email
+                      - fullName
+                      - role
+                      - emailConfirmed
+                      - isBlocked
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Некорректный accountId, пустое тело запроса или
+            неверное либо недопустимое поле
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Требуется роль ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ACCOUNT_NOT_FOUND — По указанному ID нет учётной записи с ролью
+            USER или OPERATOR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "409":
+          description: EMAIL_ALREADY_EXISTS — Email уже занят другой учётной записью
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/animals/{animalId}:
+    get:
+      operationId: getAnimal
+      summary: Просмотр карточки животного
+      tags:
+        - animals
+      description: Оператор и администратор работают с любыми карточками. Владелец
+        работает только со своими животными. Архивную карточку можно просмотреть
+        по идентификатору.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: animalId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Карточка животного возвращена
+          content:
+            application/json:
+              schema:
+                description: Карточка животного возвращена
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      ownerId:
+                        type: string
+                        format: uuid
+                        description: Владелец. При создании животного обязателен для сотрудников
+                        maxLength: 36
+                      name:
+                        type: string
+                        description: Кличка
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                      species:
+                        type: string
+                        description: Вид из справочника
+                        maxLength: 50
+                        minLength: 1
+                        pattern: \S
+                      breed:
+                        type: string
+                        description: Порода, допустимая для вида
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                        nullable: true
+                      birthDate:
+                        type: string
+                        format: date
+                        nullable: true
+                        description: Дата рождения не позже сегодняшней
+                      sex:
+                        type: string
+                        enum:
+                          - MALE
+                          - FEMALE
+                          - null
+                        nullable: true
+                        description: Пол
+                      notes:
+                        type: string
+                        description: Особенности животного
+                        maxLength: 1000
+                        nullable: true
+                      isArchived:
+                        type: boolean
+                        description: Запись в архиве
+                    additionalProperties: false
+                    required:
+                      - id
+                      - ownerId
+                      - name
+                      - species
+                      - breed
+                      - birthDate
+                      - sex
+                      - notes
+                      - isArchived
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — animalId имеет неверный формат UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Владелец запросил данные чужого животного или роль не даёт доступ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ANIMAL_NOT_FOUND — Животное с указанным ID не найдено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+    patch:
+      operationId: editAnimal
+      summary: Изменение карточки животного
+      tags:
+        - animals
+      description: Оператор и администратор работают с любыми карточками. Владелец
+        работает только со своими животными. Передаётся хотя бы одно изменяемое
+        поле. Значение null очищает необязательное поле. Карточка сохраняет
+        связь с прежним владельцем.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: Кличка
+                  maxLength: 100
+                  minLength: 1
+                  pattern: \S
+                species:
+                  type: string
+                  description: Вид из справочника
+                  maxLength: 50
+                  minLength: 1
+                  pattern: \S
+                breed:
+                  type: string
+                  description: Порода, допустимая для вида
+                  maxLength: 100
+                  minLength: 1
+                  pattern: \S
+                  nullable: true
+                birthDate:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: Дата рождения не позже сегодняшней
+                sex:
+                  type: string
+                  enum:
+                    - MALE
+                    - FEMALE
+                    - null
+                  nullable: true
+                  description: Пол
+                notes:
+                  type: string
+                  description: Особенности животного
+                  maxLength: 1000
+                  nullable: true
+              additionalProperties: false
+              minProperties: 1
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: animalId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Карточка животного обновлена
+          content:
+            application/json:
+              schema:
+                description: Карточка животного обновлена
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      ownerId:
+                        type: string
+                        format: uuid
+                        description: Владелец. При создании животного обязателен для сотрудников
+                        maxLength: 36
+                      name:
+                        type: string
+                        description: Кличка
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                      species:
+                        type: string
+                        description: Вид из справочника
+                        maxLength: 50
+                        minLength: 1
+                        pattern: \S
+                      breed:
+                        type: string
+                        description: Порода, допустимая для вида
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                        nullable: true
+                      birthDate:
+                        type: string
+                        format: date
+                        nullable: true
+                        description: Дата рождения не позже сегодняшней
+                      sex:
+                        type: string
+                        enum:
+                          - MALE
+                          - FEMALE
+                          - null
+                        nullable: true
+                        description: Пол
+                      notes:
+                        type: string
+                        description: Особенности животного
+                        maxLength: 1000
+                        nullable: true
+                      isArchived:
+                        type: boolean
+                        description: Запись в архиве
+                    additionalProperties: false
+                    required:
+                      - id
+                      - ownerId
+                      - name
+                      - species
+                      - breed
+                      - birthDate
+                      - sex
+                      - notes
+                      - isArchived
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Некорректный animalId, пустое тело запроса,
+            неверное значение поля либо неизвестное сочетание вида и породы
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Владелец указал чужое животное или роль не позволяет изменить
+            карточку
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ANIMAL_NOT_FOUND — Животное с указанным ID не найдено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/animals/{animalId}/archive:
+    post:
+      operationId: archive
+      summary: Архивирование карточки животного
+      tags:
+        - animals
+      description: Оператор и администратор работают с любыми карточками. Владелец
+        работает только со своими животными. Сервер отмечает карточку как
+        архивную и сохраняет все приёмы. Повторный запрос возвращает тот же
+        результат.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: animalId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Карточка животного архивирована
+          content:
+            application/json:
+              schema:
+                description: Карточка животного архивирована
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      isArchived:
+                        type: boolean
+                        description: Запись в архиве
+                    additionalProperties: false
+                    required:
+                      - id
+                      - isArchived
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — animalId имеет неверный формат UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Владелец указал чужое животное или роль не позволяет изменить
+            карточку
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ANIMAL_NOT_FOUND — Животное с указанным ID не найдено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/animals/{animalId}/visits:
+    get:
+      operationId: history
+      summary: История приёмов животного
+      tags:
+        - animals
+      description: Оператор и администратор работают с любыми карточками. Владелец
+        работает только со своими животными. История включает медицинские
+        сведения, стоимость и факт оплаты состоявшихся приёмов, в том числе
+        архивных. Записи отсортированы от новых к старым по дате приёма.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: animalId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: История приёмов возвращена
+          content:
+            application/json:
+              schema:
+                description: История приёмов возвращена
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      visits:
+                        type: array
+                        description: Приёмы от новых к старым
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              description: Идентификатор записи
+                              maxLength: 36
+                            animalId:
+                              type: string
+                              format: uuid
+                              description: Животное
+                              maxLength: 36
+                            operatorId:
+                              type: string
+                              format: uuid
+                              description: Оператор. При создании приёма передаёт только ADMIN
+                              maxLength: 36
+                            visitDate:
+                              type: string
+                              format: date-time
+                              pattern: ^[0-9-]+T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})$
+                              description: Момент приёма со смещением, не в будущем
+                            reason:
+                              type: string
+                              description: Название причины из справочника
+                              maxLength: 100
+                              minLength: 1
+                              pattern: \S
+                            complaints:
+                              type: string
+                              description: Жалобы
+                              maxLength: 500
+                              nullable: true
+                            examination:
+                              type: string
+                              description: Результаты осмотра
+                              maxLength: 1000
+                              nullable: true
+                            diagnosis:
+                              type: string
+                              description: Диагноз
+                              maxLength: 500
+                              nullable: true
+                            prescriptions:
+                              type: string
+                              description: Назначения
+                              maxLength: 1000
+                              nullable: true
+                            recommendations:
+                              type: string
+                              description: Рекомендации
+                              maxLength: 1000
+                              nullable: true
+                            cost:
+                              type: number
+                              minimum: 0.01
+                              maximum: 99999999.99
+                              multipleOf: 0.01
+                              description: Стоимость в BYN
+                            isPaid:
+                              type: boolean
+                              description: Оплачена полная стоимость. Снять отметку может только ADMIN
+                            isArchived:
+                              type: boolean
+                              description: Запись в архиве
+                          additionalProperties: false
+                          required:
+                            - id
+                            - animalId
+                            - operatorId
+                            - visitDate
+                            - reason
+                            - complaints
+                            - examination
+                            - diagnosis
+                            - prescriptions
+                            - recommendations
+                            - cost
+                            - isPaid
+                            - isArchived
+                    additionalProperties: false
+                    required:
+                      - visits
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — animalId имеет неверный формат UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Владелец запросил данные чужого животного или роль не даёт доступ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: ANIMAL_NOT_FOUND — Животное с указанным ID не найдено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/visits/{visitId}:
+    patch:
+      operationId: editVisit
+      summary: Изменение данных приёма
+      tags:
+        - visits
+      description: Оператор уточняет сведения и стоимость своего приёма. Администратор
+        может исправить любой приём. Передаётся хотя бы одно изменяемое поле.
+        Значение null очищает необязательное медицинское поле. Связи с животным
+        и оператором сохраняются.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                visitDate:
+                  type: string
+                  format: date-time
+                  pattern: ^[0-9-]+T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})$
+                  description: Момент приёма со смещением, не в будущем
+                reason:
+                  type: string
+                  description: Название причины из справочника
+                  maxLength: 100
+                  minLength: 1
+                  pattern: \S
+                complaints:
+                  type: string
+                  description: Жалобы
+                  maxLength: 500
+                  nullable: true
+                examination:
+                  type: string
+                  description: Результаты осмотра
+                  maxLength: 1000
+                  nullable: true
+                diagnosis:
+                  type: string
+                  description: Диагноз
+                  maxLength: 500
+                  nullable: true
+                prescriptions:
+                  type: string
+                  description: Назначения
+                  maxLength: 1000
+                  nullable: true
+                recommendations:
+                  type: string
+                  description: Рекомендации
+                  maxLength: 1000
+                  nullable: true
+                cost:
+                  type: number
+                  minimum: 0.01
+                  maximum: 99999999.99
+                  multipleOf: 0.01
+                  description: Стоимость в BYN
+              additionalProperties: false
+              minProperties: 1
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: visitId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Сведения о приёме обновлены
+          content:
+            application/json:
+              schema:
+                description: Сведения о приёме обновлены
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      animalId:
+                        type: string
+                        format: uuid
+                        description: Животное
+                        maxLength: 36
+                      operatorId:
+                        type: string
+                        format: uuid
+                        description: Оператор. При создании приёма передаёт только ADMIN
+                        maxLength: 36
+                      visitDate:
+                        type: string
+                        format: date-time
+                        pattern: ^[0-9-]+T[0-9:.]+(Z|[+-][0-9]{2}:[0-9]{2})$
+                        description: Момент приёма со смещением, не в будущем
+                      reason:
+                        type: string
+                        description: Название причины из справочника
+                        maxLength: 100
+                        minLength: 1
+                        pattern: \S
+                      complaints:
+                        type: string
+                        description: Жалобы
+                        maxLength: 500
+                        nullable: true
+                      examination:
+                        type: string
+                        description: Результаты осмотра
+                        maxLength: 1000
+                        nullable: true
+                      diagnosis:
+                        type: string
+                        description: Диагноз
+                        maxLength: 500
+                        nullable: true
+                      prescriptions:
+                        type: string
+                        description: Назначения
+                        maxLength: 1000
+                        nullable: true
+                      recommendations:
+                        type: string
+                        description: Рекомендации
+                        maxLength: 1000
+                        nullable: true
+                      cost:
+                        type: number
+                        minimum: 0.01
+                        maximum: 99999999.99
+                        multipleOf: 0.01
+                        description: Стоимость в BYN
+                      isPaid:
+                        type: boolean
+                        description: Оплачена полная стоимость. Снять отметку может только ADMIN
+                      isArchived:
+                        type: boolean
+                        description: Запись в архиве
+                    additionalProperties: false
+                    required:
+                      - id
+                      - animalId
+                      - operatorId
+                      - visitDate
+                      - reason
+                      - complaints
+                      - examination
+                      - diagnosis
+                      - prescriptions
+                      - recommendations
+                      - cost
+                      - isPaid
+                      - isArchived
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Некорректный visitId, пустое тело запроса,
+            неверное значение поля или неизвестная причина обращения
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Требуется роль OPERATOR или ADMIN. Оператор может изменять только
+            свои приёмы
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: VISIT_NOT_FOUND — Приём с указанным ID не найден
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/account/{accountId}/services-totals:
+    get:
+      operationId: totals
+      summary: Итоги по стоимости, оплате и долгу владельца
+      tags:
+        - account
+      description: Владелец запрашивает итоги по себе. Оператор и администратор могут
+        запросить итоги по любому владельцу. totalCost включает все приёмы
+        животных владельца, в том числе архивные. paidTotal — сумма оплаченных
+        приёмов, включая архивные. Для отображения только суммы оплаты клиент
+        использует paidTotal. debt равен разнице totalCost и paidTotal. При
+        отсутствии приёмов все суммы равны 0.00 BYN.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: accountId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Итоги по владельцу возвращены
+          content:
+            application/json:
+              schema:
+                description: Итоги по владельцу возвращены
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ownerId:
+                        type: string
+                        format: uuid
+                        description: Владелец. При создании животного обязателен для сотрудников
+                        maxLength: 36
+                      totalCost:
+                        type: number
+                        description: Общая стоимость
+                      paidTotal:
+                        type: number
+                        description: Выручка
+                      debt:
+                        type: number
+                        description: Долг
+                      currency:
+                        type: string
+                        enum:
+                          - BYN
+                        description: Валюта
+                    additionalProperties: false
+                    required:
+                      - ownerId
+                      - totalCost
+                      - paidTotal
+                      - debt
+                      - currency
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — accountId имеет неверный формат UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Владелец запросил итоги по чужой учётной записи
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: OWNER_NOT_FOUND — Учётная запись с указанным ID и ролью USER не
+            найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/account/{accountId}/block:
+    post:
+      operationId: block
+      summary: Блокировка учётной записи оператора
+      tags:
+        - account
+      description: Администратор включает is_blocked и снимает is_logged_in. Записи
+        приёмов оператора сохраняются. Если учётная запись уже заблокирована,
+        метод возвращает тот же результат.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: accountId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Учётная запись оператора заблокирована
+          content:
+            application/json:
+              schema:
+                description: Учётная запись оператора заблокирована
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Идентификатор записи
+                        maxLength: 36
+                      isBlocked:
+                        type: boolean
+                        description: Учётная запись заблокирована
+                    additionalProperties: false
+                    required:
+                      - id
+                      - isBlocked
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — accountId имеет неверный формат UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Требуется роль ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: OPERATOR_NOT_FOUND — Учётная запись с указанным ID и ролью OPERATOR
+            не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+  /api/v1/visits/{visitId}/payment:
+    put:
+      operationId: payment
+      summary: Фиксация оплаты приёма
+      tags:
+        - visits
+      description: Оператор фиксирует оплату своего приёма. Администратор может
+        зафиксировать оплату любого приёма или исправить ошибочную отметку. Поле
+        isPaid отражает оплату всей стоимости в BYN. Повторный запрос с тем же
+        значением возвращает тот же статус. Итоги по владельцу учитывают
+        обновлённый статус.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isPaid:
+                  type: boolean
+                  description: Оплачена полная стоимость. Снять отметку может только ADMIN
+              additionalProperties: false
+              required:
+                - isPaid
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            maxLength: 36
+          in: path
+          name: visitId
+          required: true
+          description: Идентификатор записи
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Статус оплаты сохранён
+          content:
+            application/json:
+              schema:
+                description: Статус оплаты сохранён
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      visitId:
+                        type: string
+                        format: uuid
+                        description: Приём
+                        maxLength: 36
+                      cost:
+                        type: number
+                        minimum: 0.01
+                        maximum: 99999999.99
+                        multipleOf: 0.01
+                        description: Стоимость в BYN
+                      isPaid:
+                        type: boolean
+                        description: Оплачена полная стоимость. Снять отметку может только ADMIN
+                    additionalProperties: false
+                    required:
+                      - visitId
+                      - cost
+                      - isPaid
+                additionalProperties: false
+                required:
+                  - data
+        "400":
+          description: VALIDATION_ERROR — Некорректный visitId или значение isPaid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "401":
+          description: UNAUTHORIZED — Нет X-User-Id, учётная запись не найдена или вход не
+            выполнен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "403":
+          description: ACCOUNT_BLOCKED — Учётная запись заблокирована. FORBIDDEN —
+            Оператор указал чужой приём, запросил отмену отметки или роль не
+            даёт доступ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "404":
+          description: VISIT_NOT_FOUND — Приём с указанным ID не найден
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "413":
+          description: VALIDATION_ERROR — тело больше 512 КиБ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "415":
+          description: VALIDATION_ERROR — требуется application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "429":
+          description: TOO_MANY_REQUESTS — превышен лимит запросов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"
+        "500":
+          description: INTERNAL_ERROR — ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/def-0"

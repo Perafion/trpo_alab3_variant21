@@ -5,10 +5,10 @@ import { createApp } from './server.js';
 const app = createApp();
 let url;
 before(async () => {
-  await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
-  url = `http://127.0.0.1:${app.address().port}/api/v1/matrix/boundary-sum`;
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  url = `http://127.0.0.1:${app.server.address().port}/api/v1/matrix/boundary-sum`;
 });
-after(async () => { await new Promise(resolve => app.close(resolve)); });
+after(async () => { await app.close(); });
 async function post(body) {
   return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
